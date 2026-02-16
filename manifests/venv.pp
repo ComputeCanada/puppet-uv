@@ -20,7 +20,7 @@ define uv::venv (
   $uv_prefix = lookup('uv::install::prefix')
 
   $pip_env_list = $pip_environment.reduce([]) |Array $list, Array $value| {
-    if $value[1] =~ Stdlib::Compat::Array {
+    if $value[1] =~ Array {
       $concat = $value[1].reduce('') | String $concat, String $token | {
         "${token}:${concat}"
       }
