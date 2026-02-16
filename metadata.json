@@ -1,6 +1,6 @@
 {
   "name": "cmdntrf-uv",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "Félix-Antoine Fortin",
   "summary": "Install uv python package manager and manage virtual environments",
   "license": "MIT",
