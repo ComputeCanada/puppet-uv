@@ -34,9 +34,11 @@ define uv::venv (
   if $python =~ Stdlib::Absolutepath {
     $path    = ["${uv_prefix}/bin", dirname($python),'/bin', '/usr/bin']
     $environ = []
+    $target  = $python
   } else {
     $path    = ["${uv_prefix}/bin"]
     $environ = ["XDG_DATA_HOME=${uv_prefix}/share"]
+    $target  = "${uv_prefix}/share/uv/python/*/bin/python${python}"
   }
 
   if $system_site_packages {
@@ -46,8 +48,8 @@ define uv::venv (
   }
 
   exec { "${name}_venv":
-    command     => "uv venv --seed -p ${python} ${ssp_flag} ${prefix}",
-    creates     => "${prefix}/bin/python",
+    command     => "uv venv --clear --seed -p ${python} ${ssp_flag} ${prefix}",
+    unless      => "/usr/bin/test $(/usr/bin/readlink ${prefix}/bin/python) == ${target}",
     require     => Class['uv::install'],
     path        => $path,
     environment => $environ,
@@ -89,6 +91,6 @@ define uv::venv (
     environment => $pip_environ,
     timeout     => 0,
     path        => $pip_path,
-    require     => Exec["${name}_venv"],
+    subscribe   => Exec["${name}_venv"],
   }
 }
