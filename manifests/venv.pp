@@ -49,7 +49,7 @@ define uv::venv (
 
   exec { "${name}_venv":
     command     => "uv venv --clear --seed -p ${python} ${ssp_flag} ${prefix}",
-    unless      => "/usr/bin/test $(/usr/bin/readlink ${prefix}/bin/python) == ${target}",
+    unless      => "/usr/bin/test $(/usr/bin/readlink ${prefix}/bin/python) == ${target} && /usr/bin/test -f ${prefix}/.pipfreeze",
     require     => Class['uv::install'],
     path        => $path,
     environment => $environ,
@@ -71,7 +71,9 @@ define uv::venv (
   if $requirements_path {
     File["${prefix}/${name}-requirements.1.txt"] {
       source => "file://${requirements_path}",
-      notify => Exec["${name}_pip_install"],
+      notify => [
+        Exec["${name}_clear_pipfreeze"],
+      ],
     }
   }
 
@@ -81,8 +83,18 @@ define uv::venv (
   if $requirements {
     File["${prefix}/${name}-requirements.2.txt"] {
       content => $requirements,
-      notify  => Exec["${name}_pip_install"],
+      notify  => [
+        Exec["${name}_clear_pipfreeze"],
+      ],
     }
+  }
+
+  exec { "${name}_clear_pipfreeze":
+    command     => "/bin/rm -f ${prefix}/.pipfreeze",
+    refreshonly => true,
+    before      => [
+      Exec["${name}_venv"],
+    ],
   }
 
   exec { "${name}_pip_install":
@@ -92,5 +104,13 @@ define uv::venv (
     timeout     => 0,
     path        => $pip_path,
     subscribe   => Exec["${name}_venv"],
+  }
+
+  exec { "${name}_pip_freeze":
+    command     => "uv pip freeze > ${prefix}/.pipfreeze",
+    creates     => "${prefix}/.pipfreeze",
+    environment => ["VIRTUAL_ENV=${prefix}"],
+    require     => Exec["${name}_pip_install"],
+    path        => ["${uv_prefix}/bin"],
   }
 }
