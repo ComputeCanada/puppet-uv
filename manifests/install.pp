@@ -7,6 +7,7 @@ class uv::install (
 ) {
   ensure_resource('file', $prefix, { 'ensure' => 'directory' })
   ensure_resource('file', "${prefix}/bin", { 'ensure' => 'directory', require => File[$prefix] })
+  ensure_resource('file', "${prefix}/requirements", { 'ensure' => 'directory', require => File[$prefix] })
   $arch = $::facts['os']['architecture']
   archive { 'install_uv':
     path            => '/tmp/uv',

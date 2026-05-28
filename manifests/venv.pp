@@ -47,6 +47,47 @@ define uv::venv (
     $ssp_flag = ''
   }
 
+  $uv_req_prefix = "${uv_prefix}/requirements"
+  $requirement_prefix = "${uv_req_prefix}/${name}"
+  file { $requirement_prefix:
+    ensure  => directory,
+    require => File[$uv_req_prefix],
+  }
+
+  file { "${requirement_prefix}/requirements.1.txt":
+    ensure  => file,
+    require => File[$requirement_prefix],
+  }
+  if $requirements_path {
+    File["${requirement_prefix}/requirements.1.txt"] {
+      source => "file://${requirements_path}",
+      notify => [
+        Exec["${name}_clear_pipfreeze"],
+      ],
+    }
+  }
+
+  file { "${requirement_prefix}/requirements.2.txt":
+    ensure  => file,
+    require => File[$requirement_prefix],
+  }
+  if $requirements {
+    File["${requirement_prefix}/requirements.2.txt"] {
+      content => $requirements,
+      notify  => [
+        Exec["${name}_clear_pipfreeze"],
+      ],
+    }
+  }
+
+  exec { "${name}_clear_pipfreeze":
+    command     => "/bin/rm -f ${prefix}/.pipfreeze",
+    refreshonly => true,
+    before      => [
+      Exec["${name}_venv"],
+    ],
+  }
+
   exec { "${name}_venv":
     command     => "uv venv --clear --seed -p ${python} ${ssp_flag} ${prefix}",
     unless      => "/usr/bin/test $(/usr/bin/readlink ${prefix}/bin/python) == ${target} && /usr/bin/test -f ${prefix}/.pipfreeze",
@@ -65,40 +106,8 @@ define uv::venv (
     $pip_path = ["${uv_prefix}/bin", '/usr/bin']
   }
 
-  file { "${prefix}/${name}-requirements.1.txt":
-    ensure => file,
-  }
-  if $requirements_path {
-    File["${prefix}/${name}-requirements.1.txt"] {
-      source => "file://${requirements_path}",
-      notify => [
-        Exec["${name}_clear_pipfreeze"],
-      ],
-    }
-  }
-
-  file { "${prefix}/${name}-requirements.2.txt":
-    ensure => file,
-  }
-  if $requirements {
-    File["${prefix}/${name}-requirements.2.txt"] {
-      content => $requirements,
-      notify  => [
-        Exec["${name}_clear_pipfreeze"],
-      ],
-    }
-  }
-
-  exec { "${name}_clear_pipfreeze":
-    command     => "/bin/rm -f ${prefix}/.pipfreeze",
-    refreshonly => true,
-    before      => [
-      Exec["${name}_venv"],
-    ],
-  }
-
   exec { "${name}_pip_install":
-    command     => "${pip_cmd} -r ${prefix}/${name}-requirements.1.txt -r ${prefix}/${name}-requirements.2.txt",
+    command     => "${pip_cmd} -r ${requirement_prefix}/requirements.1.txt -r ${requirement_prefix}/requirements.2.txt",
     refreshonly => true,
     environment => $pip_environ,
     timeout     => 0,
