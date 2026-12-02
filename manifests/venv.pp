@@ -32,13 +32,15 @@ define uv::venv (
   }
 
   if $python =~ Stdlib::Absolutepath {
-    $path    = ["${uv_prefix}/bin", dirname($python),'/bin', '/usr/bin']
-    $environ = []
-    $target  = $python
+    $path      = ["${uv_prefix}/bin", dirname($python),'/bin', '/usr/bin']
+    $environ   = []
+    $target    = $python
+    $targ_args = ''
   } else {
-    $path    = ["${uv_prefix}/bin"]
-    $environ = ["XDG_DATA_HOME=${uv_prefix}/share"]
-    $target  = "${uv_prefix}/share/uv/python/*/bin/python${python}"
+    $path      = ["${uv_prefix}/bin"]
+    $environ   = ["XDG_DATA_HOME=${uv_prefix}/share"]
+    $target    = "${uv_prefix}/bin/uv"
+    $targ_args = "run --no-project -p ${python} python"
   }
 
   if $system_site_packages {
@@ -89,8 +91,13 @@ define uv::venv (
   }
 
   exec { "${name}_venv":
-    command     => "uv venv --clear --seed -p ${python} ${ssp_flag} ${prefix}",
-    unless      => "/usr/bin/test $(/usr/bin/readlink ${prefix}/bin/python) == ${target} && /usr/bin/test -f ${prefix}/.pipfreeze",
+    command     => "uv venv --clear --seed -p ${$python} ${ssp_flag} ${prefix}",
+    unless      => [[
+        '/bin/bash', '-c',
+        '[[ -f "$1" && -f "$2" ]] && venv_python=$("$2" -VV) && target_python=$("$3" $4 -VV) && [[ "${venv_python}" == "${target_python}" ]]',
+        '--',
+        "${prefix}/.pipfreeze", "${prefix}/bin/python", $target, $targ_args,
+    ]],
     require     => Class['uv::install'],
     path        => $path,
     environment => $environ,
